@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AquaLedger — Water Bill Management System</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
+          </svg>
+        </div>
+        <div>
+          <div class="brand-name">AquaLedger</div>
+          <div class="brand-sub">Water Billing &amp; Tariff</div>
+        </div>
+      </div>
+
+      <nav class="nav-menu" aria-label="Primary Navigation">
+        <button class="nav-item active" data-tab="overview">
+          <span class="nav-dot"></span>
+          <span>Dashboard Overview</span>
+        </button>
+        <button class="nav-item" data-tab="connections">
+          <span class="nav-dot"></span>
+          <span>Connections</span>
+        </button>
+        <button class="nav-item" data-tab="readings">
+          <span class="nav-dot"></span>
+          <span>Meter Readings</span>
+        </button>
+        <button class="nav-item" data-tab="bills">
+          <span class="nav-dot"></span>
+          <span>Bills &amp; Tariff</span>
+        </button>
+        <button class="nav-item" data-tab="payments">
+          <span class="nav-dot"></span>
+          <span>Payments</span>
+        </button>
+      </nav>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="menu-toggle" id="menuToggle" aria-label="Toggle Menu">&#9776;</button>
+          <div>
+            <h1 id="pageTitle">Dashboard Overview</h1>
+            <p class="page-subtitle" id="pageSubtitle">Summary metrics and water billing overview</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-secondary" id="refreshBtn" type="button">Refresh Data</button>
+        </div>
+      </header>
+
+      <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+      <main class="content">
+        <!-- 1. DASHBOARD OVERVIEW -->
+        <section class="tab-panel active" id="tab-overview">
+          <div class="kpi-grid">
+            <article class="kpi-card">
+              <div class="kpi-label">Total Connections</div>
+              <div class="kpi-value" id="kpiTotalConnections">0</div>
+              <div class="kpi-meta" id="kpiActiveConnections">0 active service lines</div>
+            </article>
+            <article class="kpi-card kpi-warn">
+              <div class="kpi-label">Unpaid Bills</div>
+              <div class="kpi-value" id="kpiUnpaidBills">0</div>
+              <div class="kpi-meta" id="kpiUnpaidAmount">Rs. 0.00 outstanding</div>
+            </article>
+            <article class="kpi-card kpi-success">
+              <div class="kpi-label">Total Revenue</div>
+              <div class="kpi-value" id="kpiTotalRevenue">Rs. 0.00</div>
+              <div class="kpi-meta" id="kpiPaidBills">0 settled bills</div>
+            </article>
+            <article class="kpi-card kpi-accent">
+              <div class="kpi-label">Total Units Billed</div>
+              <div class="kpi-value" id="kpiTotalUnits">0 u</div>
+              <div class="kpi-meta" id="kpiCollectionRate">0% collection rate</div>
+            </article>
+          </div>
+
+          <!-- Quick Actions Bar -->
+          <div class="quick-actions-bar">
+            <div class="quick-actions-label">Quick Actions</div>
+            <div class="quick-actions-buttons">
+              <button class="btn btn-primary btn-sm" type="button" data-nav-jump="connections">+ Register Connection</button>
+              <button class="btn btn-secondary btn-sm" type="button" data-nav-jump="readings">+ Record Meter Reading</button>
+              <button class="btn btn-secondary btn-sm" type="button" data-nav-jump="bills">Inspect Tariff Bills</button>
+              <button class="btn btn-secondary btn-sm" type="button" data-nav-jump="payments">Settle Unpaid Bill</button>
+            </div>
+          </div>
+
+          <!-- Analytics Row -->
+          <div class="dashboard-grid">
+            <section class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Revenue &amp; Billing Split</h2>
+                  <p class="card-subtitle">Settled vs outstanding receivables and Domestic/Commercial share</p>
+                </div>
+              </div>
+              <div class="revenue-split-body" id="revenueSplitBody"></div>
+            </section>
+
+            <section class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Consumption by Consumer</h2>
+                  <p class="card-subtitle">Total metered water usage across service connections</p>
+                </div>
+              </div>
+              <div class="consumption-chart" id="consumptionChart"></div>
+            </section>
+          </div>
+
+          <!-- Operational Row -->
+          <div class="dashboard-grid">
+            <section class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Pending Unpaid Bills</h2>
+                  <p class="card-subtitle">Bills awaiting settlement — click Pay to process immediately</p>
+                </div>
+                <button class="btn btn-secondary btn-sm" type="button" data-nav-jump="bills">View All</button>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Bill</th>
+                      <th>Consumer</th>
+                      <th>Units</th>
+                      <th>Amount</th>
+                      <th>Due Date</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="overviewUnpaidBody"></tbody>
+                </table>
+              </div>
+            </section>
+
+            <section class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Recent Payment Activity</h2>
+                  <p class="card-subtitle">Latest settled transactions across UPI, Card, and Cash</p>
+                </div>
+                <button class="btn btn-secondary btn-sm" type="button" data-nav-jump="payments">All Payments</button>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Txn</th>
+                      <th>Consumer</th>
+                      <th>Mode</th>
+                      <th>Amount</th>
+                      <th>Date</th>
+                    </tr>
+                  </thead>
+                  <tbody id="overviewPaymentsBody"></tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <!-- 2. CONNECTIONS MODULE -->
+        <section class="tab-panel" id="tab-connections">
+          <div class="two-col-layout">
+            <section class="card form-card">
+              <div class="card-header">
+                <div>
+                  <h2>Register Water Connection</h2>
+                  <p class="card-subtitle">Instantiates DomesticConnection or CommercialConnection</p>
+                </div>
+              </div>
+              <form id="connectionForm" class="stack-form">
+                <div class="form-group">
+                  <label for="connName">Consumer Name</label>
+                  <input type="text" id="connName" required placeholder="e.g. Ananya Rao" />
+                </div>
+                <div class="form-group">
+                  <label for="connAddress">Service Address</label>
+                  <textarea id="connAddress" rows="2" required placeholder="House/Shop No., Street, Sector"></textarea>
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label for="connType">Connection Type</label>
+                    <select id="connType" required>
+                      <option value="DOMESTIC">DOMESTIC</option>
+                      <option value="COMMERCIAL">COMMERCIAL</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="connStatus">Initial Status</label>
+                    <select id="connStatus">
+                      <option value="ACTIVE">ACTIVE</option>
+                      <option value="INACTIVE">INACTIVE</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="info-callout" id="connTariffPreview">
+                  <strong>Domestic Tariff:</strong> Fixed Rs. 50 | 1–15: Rs. 4/u | 16–30: Rs. 7.50/u | 31–50: Rs. 12/u | &gt;50: Rs. 18/u
+                </div>
+                <button type="submit" class="btn btn-primary btn-full">Register Connection</button>
+              </form>
+            </section>
+
+            <section class="card table-card">
+              <div class="card-header">
+                <div>
+                  <h2>All Service Connections</h2>
+                  <p class="card-subtitle">Indexed by connectionId in ConnectionsCache</p>
+                </div>
+                <div class="table-toolbar">
+                  <input type="search" id="connSearchInput" placeholder="Search ID, consumer, or address..." />
+                  <select id="connTypeFilter">
+                    <option value="ALL">All Types</option>
+                    <option value="DOMESTIC">Domestic</option>
+                    <option value="COMMERCIAL">Commercial</option>
+                  </select>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Consumer</th>
+                      <th>Address</th>
+                      <th>Type</th>
+                      <th>Status</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="connectionsTableBody"></tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <!-- 3. METER READINGS MODULE -->
+        <section class="tab-panel" id="tab-readings">
+          <div class="two-col-layout">
+            <section class="card form-card">
+              <div class="card-header">
+                <div>
+                  <h2>Record Meter Reading</h2>
+                  <p class="card-subtitle">Auto-fetches previous reading &amp; generates a Bill</p>
+                </div>
+              </div>
+              <form id="readingForm" class="stack-form">
+                <div class="form-group">
+                  <label for="readingConnSelect">Active Connection</label>
+                  <select id="readingConnSelect" required>
+                    <option value="">Select a connection...</option>
+                  </select>
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label for="prevReadingInput">Previous Reading</label>
+                    <input type="number" id="prevReadingInput" readonly value="0" />
+                  </div>
+                  <div class="form-group">
+                    <label for="currReadingInput">Current Reading</label>
+                    <input type="number" id="currReadingInput" required min="0" placeholder="Enter meter value" />
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label for="readingDateInput">Reading Date</label>
+                  <input type="date" id="readingDateInput" required />
+                </div>
+                <div class="estimate-box" id="readingEstimateBox">
+                  <div class="estimate-row">
+                    <span>Units Consumed</span>
+                    <strong id="estUnits">0 units</strong>
+                  </div>
+                  <div class="estimate-row">
+                    <span>Estimated Bill</span>
+                    <strong id="estAmount">Rs. 0.00</strong>
+                  </div>
+                </div>
+                <button type="submit" class="btn btn-primary btn-full">Save Reading &amp; Generate Bill</button>
+              </form>
+            </section>
+
+            <section class="card table-card">
+              <div class="card-header">
+                <div>
+                  <h2>Meter Reading History</h2>
+                  <p class="card-subtitle">Chronological meter logs per service connection</p>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Reading ID</th>
+                      <th>Connection</th>
+                      <th>Previous</th>
+                      <th>Current</th>
+                      <th>Units</th>
+                      <th>Date</th>
+                    </tr>
+                  </thead>
+                  <tbody id="readingsTableBody"></tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <!-- 4. BILLS & TARIFF MODULE -->
+        <section class="tab-panel" id="tab-bills">
+          <div class="tariff-banner-grid">
+            <article class="tariff-card">
+              <div class="tariff-badge domestic">DOMESTIC TARIFF</div>
+              <p>Fixed Charge: <strong>Rs. 50.00</strong></p>
+              <div class="tariff-slabs">
+                <span>1–15 u: <strong>Rs. 4.00</strong></span>
+                <span>16–30 u: <strong>Rs. 7.50</strong></span>
+                <span>31–50 u: <strong>Rs. 12.00</strong></span>
+                <span>&gt;50 u: <strong>Rs. 18.00</strong></span>
+              </div>
+            </article>
+            <article class="tariff-card">
+              <div class="tariff-badge commercial">COMMERCIAL TARIFF</div>
+              <p>Fixed Charge: <strong>Rs. 200.00</strong></p>
+              <div class="tariff-slabs">
+                <span>1–25 u: <strong>Rs. 10.00</strong></span>
+                <span>26–60 u: <strong>Rs. 16.00</strong></span>
+                <span>61–100 u: <strong>Rs. 24.00</strong></span>
+                <span>&gt;100 u: <strong>Rs. 32.00</strong></span>
+              </div>
+            </article>
+          </div>
+
+          <section class="card table-card">
+            <div class="card-header">
+              <div>
+                <h2>Generated Bills</h2>
+                <p class="card-subtitle">Filter by status and inspect itemized polymorphic slab calculations</p>
+              </div>
+              <div class="table-toolbar">
+                <div class="segmented" id="billFilterGroup">
+                  <button class="seg-btn active" data-bill-status="ALL" type="button">All</button>
+                  <button class="seg-btn" data-bill-status="Unpaid" type="button">Unpaid</button>
+                  <button class="seg-btn" data-bill-status="Paid" type="button">Paid</button>
+                </div>
+                <input type="search" id="billSearchInput" placeholder="Search Bill ID or consumer..." />
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Bill ID</th>
+                    <th>Consumer &amp; Conn</th>
+                    <th>Type</th>
+                    <th>Units</th>
+                    <th>Amount</th>
+                    <th>Due Date</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="billsTableBody"></tbody>
+              </table>
+            </div>
+          </section>
+        </section>
+
+        <!-- 5. PAYMENTS MODULE -->
+        <section class="tab-panel" id="tab-payments">
+          <div class="two-col-layout">
+            <section class="card form-card">
+              <div class="card-header">
+                <div>
+                  <h2>Process Bill Payment</h2>
+                  <p class="card-subtitle">Automatically marks the corresponding Bill as Paid</p>
+                </div>
+              </div>
+              <form id="paymentForm" class="stack-form">
+                <div class="form-group">
+                  <label for="payBillSelect">Select Unpaid Bill</label>
+                  <select id="payBillSelect" required>
+                    <option value="">Choose an unpaid bill...</option>
+                  </select>
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label for="payAmountInput">Amount Due (Rs.)</label>
+                    <input type="number" step="0.01" id="payAmountInput" readonly required />
+                  </div>
+                  <div class="form-group">
+                    <label for="payDateInput">Payment Date</label>
+                    <input type="date" id="payDateInput" required />
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label>Payment Mode</label>
+                  <div class="mode-pills">
+                    <label class="mode-pill">
+                      <input type="radio" name="paymentMode" value="UPI" checked />
+                      <span>UPI</span>
+                    </label>
+                    <label class="mode-pill">
+                      <input type="radio" name="paymentMode" value="Card" />
+                      <span>Card</span>
+                    </label>
+                    <label class="mode-pill">
+                      <input type="radio" name="paymentMode" value="Cash" />
+                      <span>Cash</span>
+                    </label>
+                  </div>
+                </div>
+                <button type="submit" class="btn btn-primary btn-full">Confirm Payment</button>
+              </form>
+            </section>
+
+            <section class="card table-card">
+              <div class="card-header">
+                <div>
+                  <h2>Transaction History</h2>
+                  <p class="card-subtitle">Settled water bill payments across Cash, UPI, and Card</p>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Txn ID</th>
+                      <th>Bill ID</th>
+                      <th>Consumer</th>
+                      <th>Amount Paid</th>
+                      <th>Mode</th>
+                      <th>Date</th>
+                    </tr>
+                  </thead>
+                  <tbody id="paymentsTableBody"></tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Slab Breakdown Modal -->
+  <div class="modal-backdrop" id="slabModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="slabModalTitle">
+      <div class="modal-header">
+        <div>
+          <h3 id="slabModalTitle">Bill Slab Breakdown</h3>
+          <p class="card-subtitle" id="slabModalSubtitle"></p>
+        </div>
+        <button class="modal-close" id="closeSlabModal" aria-label="Close modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <table>
+          <thead>
+            <tr>
+              <th>Component</th>
+              <th>Units</th>
+              <th>Rate / Unit</th>
+              <th>Subtotal</th>
+            </tr>
+          </thead>
+          <tbody id="slabModalBody"></tbody>
+          <tfoot>
+            <tr>
+              <th colspan="3">Total Payable</th>
+              <th id="slabModalTotal">Rs. 0.00</th>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
